@@ -1,0 +1,37 @@
+{
+    "name": "firstlightui/share-receiver",
+    "description": "Receive files, photos, links and text that people share to your NativePHP Mobile app from the iOS and Android share sheet.",
+    "namespace": "ShareReceiver",
+    "platforms": ["android", "ios"],
+    "bridge_functions": [
+        {
+            "name": "ShareReceiver.Inbox",
+            "ios": "ShareReceiverFunctions.Inbox",
+            "android": "dev.firstlightui.plugins.share_receiver.ShareReceiverFunctions.Inbox",
+            "description": "Return the directory that holds received shares, creating it when needed."
+        }
+    ],
+    "hooks": {
+        "post_compile": "nativephp:share-receiver:compile"
+    },
+    "android": {
+        "min_version": 26,
+        "permissions": [],
+        "dependencies": {
+            "implementation": []
+        }
+    },
+    "ios": {
+        "init_function": "shareReceiverInit",
+        "min_version": "18.0",
+        "permissions": [],
+        "dependencies": {
+            "swift_packages": [],
+            "pods": []
+        }
+    },
+    "events": [
+        "FirstlightUI\\ShareReceiver\\Events\\ShareReceived"
+    ],
+    "service_provider": "FirstlightUI\\ShareReceiver\\ShareReceiverServiceProvider"
+}

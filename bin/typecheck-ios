@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Typechecks the plugin's Swift sources against the iOS simulator SDK, with HostStubs standing in for
+# the NativePHP host app, and the share extension on its own, as Xcode builds it: extension-only APIs.
+set -euo pipefail
+
+cd "$(cd "$(dirname "$0")/.." && pwd)/resources/ios"
+
+xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 5 \
+    -target arm64-apple-ios18.0-simulator \
+    Sources/*.swift HostStubs/*.swift
+
+xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 5 -application-extension \
+    -target arm64-apple-ios18.0-simulator \
+    Extension/*.swift
+
+echo "iOS sources typecheck."
