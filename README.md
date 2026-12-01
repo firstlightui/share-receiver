@@ -27,11 +27,51 @@ There is nothing to add to `Info.plist` or `AndroidManifest.xml` yourself: the p
 
 ### iOS signing
 
-The extension is an app of its own inside yours, with the bundle ID `<app id>.share`, and both share the App Group `group.<app id>`.
+The extension is an app of its own inside yours, with the bundle ID `<app id>.share`, and both share the App Group `group.<app id>`. Simulators and development builds sign automatically; release builds need the setup below.
 
-- **Simulators and development builds** sign automatically; nothing to do.
-- **Release builds** need, in the Apple Developer portal: the App Group `group.<app id>`; the App Group capability on your app's identifier with that group; a second identifier `<app id>.share` with the same group; and an App Store provisioning profile for it. Regenerate your app's profile after adding the capability. Set the extension's profile name in `SHARE_RECEIVER_IOS_PROVISIONING_PROFILE`.
-- **Bifrost** signs the app's own bundle ID. Until it can sign extensions, add the extension's identifier and profile as above and check the first TestFlight build installs.
+#### Release builds
+
+Apple does not let an API key create an App Group or assign one to an identifier: the public App Store Connect API has no endpoint for it, and Xcode automatic signing with an API key stops with `Authentication failed: Make sure a bearer token was provided…`. Do steps 1 to 3 in the Apple Developer portal yourself.
+
+1. **Open Certificates, IDs & Profiles.** Sign in at [developer.apple.com/account](https://developer.apple.com/account) and choose it under "Program resources", or go straight to [developer.apple.com/account/resources/identifiers/list](https://developer.apple.com/account/resources/identifiers/list). Check that the team switcher at the top right shows your app's team. Registering an App Group needs the Account Holder or Admin role. The portal is hard to use on a phone, so use a computer.
+2. **Register the App Group.** Identifiers → **+** → **App Groups** → Continue. Enter a description and the identifier `group.<app id>`, then Continue → Register.
+3. **Assign the group to both identifiers**, your app's `<app id>` and the extension's `<app id>.share`. Register `<app id>.share` first if it does not exist yet (Identifiers → **+** → **App IDs** → **App**). For each one: open it from the Identifiers list, tick **App Groups** → **Configure** → tick `group.<app id>` → Continue → **Save** → Confirm.
+
+   Assigning the group to your app's identifier invalidates the app's existing provisioning profiles. Builds already uploaded to App Store Connect or in review are unaffected, but every new build fails to sign until you regenerate the app's profile (step 4) and upload it where you build, such as Bifrost.
+4. **Create or regenerate the App Store profiles** for `<app id>` and `<app id>.share` (Profiles → **+** → **App Store Connect**). Do this after step 3, since a profile made earlier does not include the group. Both must use the same Apple Distribution certificate; on Bifrost, that is the certificate in the project's `.p12`. Note the extension profile's **name**. Profiles expire with their certificate, so renew both together.
+5. **Name the extension's profile** in the build environment:
+
+   ```dotenv
+   SHARE_RECEIVER_IOS_PROVISIONING_PROFILE="<extension profile name>"
+   ```
+
+   The plugin puts this name on the extension target's Release configuration. For a local build, the profile must also be installed on the Mac, for example by double-clicking the downloaded `.mobileprovision`.
+
+#### Bifrost
+
+Bifrost installs only your app's profile, so the extension's profile reaches the build Mac through a custom build command. Xcode then finds it by the name in `SHARE_RECEIVER_IOS_PROVISIONING_PROFILE`.
+
+1. **Upload the regenerated app profile** from step 4 to the Bifrost project's iOS credentials, with the distribution certificate's `.p12`.
+2. **Read the extension profile's UUID** on a Mac:
+
+   ```bash
+   security cms -D -i extension.mobileprovision > extension.plist
+   /usr/libexec/PlistBuddy -c "Print :Name" -c "Print :UUID" extension.plist
+   ```
+
+3. **Generate the custom build command.** It writes the profile to `~/Library/MobileDevice/Provisioning Profiles/<uuid>.mobileprovision` on the build Mac and does nothing on Android builds. Replace `<uuid>` with the UUID from step 2 and run this where `extension.mobileprovision` is:
+
+   ```bash
+   UUID=<uuid>
+   B=$(base64 < extension.mobileprovision | tr -d '\n')
+   printf 'if [ "$(uname -s)" = "Darwin" ]; then mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles" && printf %%s %s | base64 -D > "$HOME/Library/MobileDevice/Provisioning Profiles/%s.mobileprovision"; fi\n' "$B" "$UUID" > bifrost-command.txt
+   ```
+
+   A provisioning profile is not a secret, so it can sit inline in the command.
+4. **Configure the Bifrost project.** Paste the contents of `bifrost-command.txt` as its custom build command, and add `SHARE_RECEIVER_IOS_PROVISIONING_PROFILE` with the extension profile's name to its environment variables.
+5. **Check the first TestFlight build.** Install it, then share a photo to the app to confirm the extension is signed and the App Group works.
+
+When the certificate is renewed, regenerate both profiles, upload the app's to Bifrost, and repeat steps 2 to 4 for the extension.
 
 ## Configure
 
