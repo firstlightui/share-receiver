@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-beta1 - 2026-12-01
 
 - Receive photos, files, links and text from the iOS and Android share sheets, configured in `config/share-receiver.php`.
 - iOS: a share extension target added to NativePHP's Xcode project at build time, with an App Group shared with the app.
